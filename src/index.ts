@@ -1,5 +1,6 @@
 export {
   createComment2dm,
+  ERROR_STEPS,
   logFailures,
   type AcceptedWebhook,
   type Comment2dm,
@@ -14,6 +15,7 @@ export {
 export {
   checkCredentials,
   Comment2dmConfigError,
+  CONFIG_PROBLEMS,
   parseCredentials,
   type ConfigProblem,
 } from './config.js';
@@ -23,6 +25,7 @@ export {
   decideComment,
   decideMessage,
   findRule,
+  IGNORE_REASONS,
   PRIVATE_REPLY_WINDOW_MS,
   type Decision,
   type IgnoreReason,

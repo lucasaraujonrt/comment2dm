@@ -19,11 +19,19 @@
     "./fetch": {
       "types": "./dist/adapters/fetch.d.ts",
       "import": "./dist/adapters/fetch.js"
-    }
+    },
+    "./schema/rules.schema.json": "./schema/rules.schema.json",
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "schema",
+    "docs",
+    "examples",
     "README.md",
+    "AGENTS.md",
+    "llms.txt",
+    "llms-full.txt",
     "LICENSE"
   ],
   "sideEffects": false,
@@ -40,13 +48,20 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.nestjs.json",
+    "test": "vitest run",
+    "docs:llms": "node scripts/build-llms.mjs"
   },
   "devDependencies": {
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
     "@types/express": "^5.0.6",
     "@types/node": "^22.10.0",
+    "ajv": "^8.20.0",
     "express": "^5.3.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   }

@@ -36,5 +36,9 @@
     "src",
     "test",
     "examples"
+  ],
+  "exclude": [
+    "examples/nestjs",
+    "test/nestjs.test.ts"
   ]
 }

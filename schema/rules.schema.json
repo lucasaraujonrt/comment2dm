@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unpkg.com/comment2dm/schema/rules.schema.json",
+  "title": "comment2dm rules",
+  "description": "An array of comment-to-DM rules. The first rule whose triggers match a comment wins. compileRules() applies the same checks plus normalization and duplicate-id detection.",
+  "type": "array",
+  "items": { "$ref": "#/$defs/rule" },
+  "$defs": {
+    "nonEmptyString": { "type": "string", "pattern": "\\S" },
+    "match": {
+      "description": "exact: the whole text equals a trigger. contains: a trigger appears as a whole word or phrase. Case, surrounding spaces and accents are ignored in both modes.",
+      "enum": ["exact", "contains"],
+      "default": "exact"
+    },
+    "triggers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/nonEmptyString" }
+    },
+    "button": {
+      "type": "object",
+      "description": "A quick-reply button. The payload (default: title) is what a tap sends back, so follow-up triggers should match it.",
+      "required": ["title"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "payload": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "$ref": "#/$defs/nonEmptyString" },
+        "buttons": { "type": "array", "items": { "$ref": "#/$defs/button" } }
+      }
+    },
+    "followUp": {
+      "type": "object",
+      "description": "Sent once per conversation when the user's reply or tapped payload matches.",
+      "required": ["triggers", "dm"],
+      "additionalProperties": false,
+      "properties": {
+        "triggers": { "$ref": "#/$defs/triggers" },
+        "match": { "$ref": "#/$defs/match" },
+        "dm": { "$ref": "#/$defs/message" }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": ["triggers", "dm"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Stable id for the 24h cap and follow-ups. Defaults to the first trigger, normalized. Must be unique."
+        },
+        "triggers": { "$ref": "#/$defs/triggers" },
+        "match": { "$ref": "#/$defs/match" },
+        "mediaIds": {
+          "description": "Only react on these posts. Omit to react on every post.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "commentReply": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Public reply posted under the comment after the DM is sent."
+        },
+        "dm": { "$ref": "#/$defs/message", "description": "The private reply sent to the commenter." },
+        "followUps": { "type": "array", "items": { "$ref": "#/$defs/followUp" } }
+      }
+    }
+  }
+}

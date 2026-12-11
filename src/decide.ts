@@ -28,17 +28,21 @@ export const DEFAULT_WINDOWS: Windows = {
   privateReplyWindowMs: PRIVATE_REPLY_WINDOW_MS,
 };
 
-export type IgnoreReason =
-  | 'own_account'
-  | 'no_matching_rule'
-  | 'private_reply_window_expired'
-  | 'duplicate_comment'
-  | 'within_cap'
-  | 'no_thread'
-  | 'follow_up_window_expired'
-  | 'rule_removed'
-  | 'no_matching_follow_up'
-  | 'follow_up_already_sent';
+/** Every reason an event can be ignored. Documented in docs/api.md. */
+export const IGNORE_REASONS = [
+  'own_account',
+  'no_matching_rule',
+  'private_reply_window_expired',
+  'duplicate_comment',
+  'within_cap',
+  'no_thread',
+  'follow_up_window_expired',
+  'rule_removed',
+  'no_matching_follow_up',
+  'follow_up_already_sent',
+] as const;
+
+export type IgnoreReason = (typeof IGNORE_REASONS)[number];
 
 export type Decision =
   | { kind: 'ignore'; reason: IgnoreReason }

@@ -31,23 +31,15 @@ Node.js 18.17 or newer. ESM only.
 
 ## Meta setup
 
-You need your own Meta app. Nothing here goes through a third-party service.
+You need your own Meta app. Nothing goes through a third-party service. In short:
 
-1. **Account.** An Instagram professional account (Business or Creator). With Facebook Login, it must be linked to a Facebook Page.
-2. **App.** Create an app in the [Meta App Dashboard](https://developers.facebook.com/apps) and add the Instagram product. Pick one login flow:
-   - **Instagram API with Facebook Login**: tokens and ids come from the linked Page. Graph host `graph.facebook.com` (the default).
-   - **Instagram API with Instagram Login**: tokens come from the Instagram account. Set `graph.host` to `graph.instagram.com` and use the Instagram account id as `pageId`.
-3. **Permissions.** Meta's pages list slightly different sets per flow, so confirm the final list in your App Dashboard:
-   - Facebook Login: `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`, `pages_manage_metadata`, `pages_read_engagement`, `pages_show_list`. Meta's private-reply page also mentions `pages_messaging`, and `ads_management` or `ads_read` when the user has a Business Manager role on the Page.
-   - Instagram Login: `instagram_business_basic`, `instagram_business_manage_comments`, `instagram_business_manage_messages`.
-4. **Access level.** In development (Standard Access) the app only receives events from people with a role on the app. To answer the public, you need Advanced Access for these permissions, which requires App Review.
-5. **Webhook.** Subscribe your callback URL with your verify token, then subscribe these fields:
-   - `comments` (new comments)
-   - `messages` (DM replies and quick-reply taps)
-   - `messaging_postbacks` (optional, if you send buttons that produce postbacks)
-6. **Token.** Generate a long-lived Page access token (Facebook Login) or Instagram user token (Instagram Login) and pass it as `pageToken`.
+1. An Instagram professional account (with Facebook Login, linked to a Page).
+2. A Meta app with the Instagram product, using Facebook Login or Instagram Login.
+3. Comment and messaging permissions, with Advanced Access (App Review) to answer the public.
+4. A webhook subscribed to `comments` and `messages`.
+5. A long-lived token.
 
-The default Graph API version is `v27.0`. Override it with `graph.apiVersion`.
+Step by step, with permission names and troubleshooting: [docs/meta-setup.md](docs/meta-setup.md).
 
 ## Quick start
 
@@ -112,6 +104,10 @@ export const POST = handler;
 
 On platforms that stop work after the response, pass `waitUntil` (for example `ctx.waitUntil` on Workers) so the handler answers immediately and keeps processing.
 
+### NestJS
+
+No adapter needed: a provider holds the bot and a controller calls it, with `rawBody: true`. Recipe: [docs/nestjs.md](docs/nestjs.md).
+
 ## Rules
 
 Rules are plain JSON, so you can keep them in a file, a database or an admin UI.
@@ -160,7 +156,7 @@ Rules are plain JSON, so you can keep them in a file, a database or an admin UI.
 | `dm.buttons` | no | Quick replies: `{ "title", "payload"? }`. The payload defaults to the title and is what the user's tap sends back. |
 | `followUps` | no | `{ "triggers", "match"?, "dm" }`. Sent when the user's reply or tapped payload matches. |
 
-The first matching rule wins. `compileRules(rules)` validates rules and throws a `RuleValidationError` listing every problem; `createComment2dm` calls it for you.
+The first matching rule wins. A JSON Schema ships at `comment2dm/schema/rules.schema.json`; matching details are in [docs/rules.md](docs/rules.md). `compileRules(rules)` validates rules and throws a `RuleValidationError` listing every problem; `createComment2dm` calls it for you.
 
 ## Results and errors
 
@@ -212,22 +208,11 @@ queue.process(async (event) => {
 
 State (seen comment ids, the 24h cap, sent follow-ups) lives in a `ThreadStore`. The default `InMemoryThreadStore` is for development and single-instance deployments: it is lost on restart and is not shared between instances.
 
-For production, implement `ThreadStore` on your database. `claimComment` and `claimFollowUp` must be atomic, so two deliveries of the same comment produce one `claimed`. In SQL that means a unique key on the comment id and a row lock on `(userId, ruleId)`. See `src/store.ts` for the contract and the in-memory reference.
+For production, implement `ThreadStore` on your database. `claimComment` and `claimFollowUp` must be atomic, so two deliveries of the same comment produce one `claimed`. Contract and a SQL sketch: [docs/storage.md](docs/storage.md).
 
 ## Options
 
-| Option | Default | |
-|---|---|---|
-| `appSecret`, `verifyToken`, `pageId`, `pageToken` | required | Your Meta app credentials. Empty values throw `Comment2dmConfigError`. |
-| `rules` | required | Array of rules. |
-| `store` | `InMemoryThreadStore` | Your `ThreadStore`. |
-| `graph.apiVersion` | `v27.0` | Graph API version. |
-| `graph.host` | `graph.facebook.com` | `graph.instagram.com` for Instagram Login. |
-| `windows.capWindowMs` | 24h | One DM per user and rule inside this window. |
-| `windows.followUpWindowMs` | 24h | Follow-ups only answer replies this soon after the last DM. |
-| `windows.privateReplyWindowMs` | 7 days | Comments older than this are skipped. |
-| `ownAccountIds` | `[pageId]` | Ids whose comments are ignored. The webhook's `entry.id` is also ignored as a sender. |
-| `onResult`, `clock`, `client` | | Hooks for logging and tests. |
+Defaults: in-memory store, Graph API `v27.0` on `graph.facebook.com`, 24h per-user cap, 24h follow-up window, 7-day private-reply window. Every option is in [docs/api.md](docs/api.md).
 
 ## Limits
 
@@ -238,6 +223,23 @@ For production, implement `ThreadStore` on your database. `claimComment` and `cl
 - **Public replies** work on top-level comments only, not hidden or live comments.
 - **Rate limits.** Graph errors 4, 17, 613 and HTTP 429 are retried once. After that the event returns an `error`.
 - **No scheduling, no broadcasts.** Every message answers something the user did, which is what Meta's policies allow.
+
+## Docs
+
+- [API reference](docs/api.md)
+- [Rules](docs/rules.md) and the [rules JSON Schema](schema/rules.schema.json)
+- [Meta setup](docs/meta-setup.md)
+- [Deployment](docs/deployment.md)
+- [Storage](docs/storage.md)
+- [NestJS](docs/nestjs.md)
+
+### For AI agents
+
+- [llms.txt](llms.txt): the doc map ([llmstxt.org](https://llmstxt.org) format).
+- [llms-full.txt](llms-full.txt): every doc and example in one file.
+- [AGENTS.md](AGENTS.md): layout, invariants and how to change the library.
+
+All three ship in the npm package, so an agent can read `node_modules/comment2dm/llms.txt`.
 
 ## Development
 
