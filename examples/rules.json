@@ -1,0 +1,30 @@
+[
+  {
+    "id": "free-guide",
+    "triggers": ["guide", "free guide"],
+    "match": "contains",
+    "commentReply": "Sent it to your DMs!",
+    "dm": {
+      "text": "Hi! Want the free guide?",
+      "buttons": [
+        { "title": "Yes, send it", "payload": "GUIDE_YES" },
+        { "title": "Not now", "payload": "GUIDE_NO" }
+      ]
+    },
+    "followUps": [
+      {
+        "triggers": ["GUIDE_YES", "yes"],
+        "dm": { "text": "Here it is: https://example.com/guide" }
+      },
+      {
+        "triggers": ["GUIDE_NO"],
+        "dm": { "text": "No problem. Comment GUIDE again any time." }
+      }
+    ]
+  },
+  {
+    "triggers": ["LINK"],
+    "mediaIds": ["18000000000000001"],
+    "dm": { "text": "Here is the link from the video: https://example.com/video" }
+  }
+]
