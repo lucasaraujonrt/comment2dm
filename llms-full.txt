@@ -331,8 +331,8 @@ const bot = createComment2dm({
 | `verifyToken` | `string` | required | Any string you choose; Meta echoes it when you subscribe the webhook. |
 | `pageId` | `string` | required | Page id (Facebook Login) or Instagram professional account id (Instagram Login). Used in `/{pageId}/messages` and ignored as a sender. |
 | `pageToken` | `string` | required | Page access token, or Instagram user token with Instagram Login. |
-| `rules` | `Rule[]` | required | See [rules.md](rules.md). |
-| `store` | `ThreadStore` | `new InMemoryThreadStore()` | See [storage.md](storage.md). |
+| `rules` | `Rule[]` | required | See [rules.md](docs/rules.md). |
+| `store` | `ThreadStore` | `new InMemoryThreadStore()` | See [storage.md](docs/storage.md). |
 | `graph.apiVersion` | `string` | `'v27.0'` | Graph API version. |
 | `graph.host` | `string` | `'graph.facebook.com'` | `'graph.instagram.com'` for Instagram Login. A bare host, no scheme or path. |
 | `graph.timeoutMs` | `number` | `15000` | Per-request timeout. |
@@ -451,7 +451,7 @@ Returns `(request: Request) => Promise<Response>`. `GET` verifies, `POST` handle
 | `waitUntil` | none | When set, answers `200` right away and passes processing to it. Without it, processes first, then answers. |
 | `onResults` | `logFailures` | Receives every batch of results. |
 
-Always answers `200` to a correctly signed POST, even if processing failed; failures go to `onResults`.
+Answers `200` to a correctly signed JSON POST, even if processing failed; failures go to `onResults`. A signed body that is not JSON gets `400`, a bad signature `403`.
 
 ### createExpressHandlers(bot, options?) — `comment2dm/express`
 
@@ -492,13 +492,15 @@ Logs `error` results and warnings with `console.error`.
 
 A rule says: when someone comments one of these keywords, DM them this. Rules are plain JSON. A JSON Schema ships at `comment2dm/schema/rules.schema.json` (also `schema/rules.schema.json` in the repo) for editors, admin UIs and agents.
 
-```json
-{
-  "$schema": "https://unpkg.com/comment2dm/schema/rules.schema.json"
-}
+Point an editor at the installed copy, for example in VS Code `settings.json`:
+
+```jsonc
+"json.schemas": [
+  { "fileMatch": ["rules.json"], "url": "./node_modules/comment2dm/schema/rules.schema.json" }
+]
 ```
 
-Point an editor at it, or validate with any JSON Schema validator before calling `createComment2dm`.
+Or validate with any JSON Schema validator (for example Ajv, draft 2020-12) before calling `createComment2dm`. The schema's `$id` is an identifier; it only resolves on unpkg once the package is published.
 
 ## Fields
 
@@ -653,7 +655,7 @@ Two-step flow with a public reply:
 
 # Meta setup
 
-comment2dm runs on your own Meta app. Nothing goes through a third-party service. Facts below were checked against developers.facebook.com in December 2026; Meta changes these pages, so confirm in your App Dashboard.
+comment2dm runs on your own Meta app. Nothing goes through a third-party service. Facts below were checked against developers.facebook.com in December 2026 unless marked otherwise; Meta changes these pages, so confirm in your App Dashboard.
 
 ## 1. Account
 
@@ -677,17 +679,17 @@ Meta's pages list slightly different sets for the same flow; request these and c
 
 ## 4. Access level and App Review
 
-With Standard Access the app only receives events from people with a role on the app (admins, developers, testers). Use that to test. To answer the public, request Advanced Access for the permissions above; that requires App Review and Business Verification.
+With Standard Access the app only receives events from people with a role on the app (admins, developers, testers). Use that to test. To answer the public, request Advanced Access for the permissions above through App Review. Meta may also ask for Business Verification (not confirmed on the pages checked).
 
 ## 5. Webhook
 
-1. Deploy your endpoint (see [deployment.md](deployment.md)). It must be HTTPS and answer the GET check.
+1. Deploy your endpoint (see [deployment.md](docs/deployment.md)). It must be HTTPS and answer the GET check.
 2. In the dashboard, set the callback URL and the same `verifyToken` you pass to `createComment2dm`.
 3. Subscribe the fields:
    - `comments`: new comments (required).
    - `messages`: DM replies and quick-reply taps (required for follow-ups).
    - `messaging_postbacks`: optional, for buttons that produce postbacks.
-4. With Facebook Login, also subscribe the Page to the app (`POST /{page-id}/subscribed_apps`), or webhooks will not arrive.
+4. With Facebook Login, if no webhooks arrive, check that the Page is subscribed to the app (`POST /{page-id}/subscribed_apps`). This step comes from Messenger Platform practice and was not confirmed on the Instagram pages checked.
 
 ## 6. Token
 
@@ -737,7 +739,8 @@ Meta expects a quick `200` and redelivers webhooks that time out or fail. Redeli
 `acceptWebhook` verifies and parses without side effects. Events are plain JSON. A worker calls `processEvent`; on `outcome: 'error'` the claim was released, so let the queue retry.
 
 ```ts
-const accepted = bot.acceptWebhook(rawBody, req.headers['x-hub-signature-256']);
+// Express: express.raw() gives req.body as a Buffer; req.get() returns a single string.
+const accepted = bot.acceptWebhook(req.body, req.get('x-hub-signature-256'));
 for (const event of accepted.events) await queue.push(event);
 res.status(accepted.status).end();
 
@@ -758,7 +761,7 @@ The signature is HMAC-SHA256 over the exact bytes. Frameworks that parse JSON fi
 
 ## Multiple instances
 
-`InMemoryThreadStore` is per process. With more than one instance (or serverless), two instances can each DM the same person. Use a shared `ThreadStore`; see [storage.md](storage.md).
+`InMemoryThreadStore` is per process. With more than one instance (or serverless), two instances can each DM the same person. Use a shared `ThreadStore`; see [storage.md](docs/storage.md).
 
 ## Observability
 
@@ -799,10 +802,10 @@ type Thread = {
 ## Contract
 
 - **Claim before send.** The bot claims, then calls the Graph API, then calls `release()` if the call failed.
-- **`claimComment` is atomic.** Two concurrent calls with the same `commentId` yield one `claimed`. The comment id is remembered across rules (a comment only ever gets one private reply).
+- **`claimComment` is atomic.** Two concurrent calls with the same `commentId` yield one `claimed`, and two concurrent calls for the same `(userId, ruleId)` with different comments yield one `claimed` and one `within_cap`. The comment id is remembered across rules (a comment only ever gets one private reply).
 - **The cap.** If a thread for `(userId, ruleId)` exists and `now - initialDmAt < capWindowMs`, return `within_cap` and do not mark the comment as seen. Otherwise create or replace the thread with `initialDmAt = lastSentAt = now`, `sentFollowUps = []`.
 - **`claimFollowUp` is atomic.** If `index` is already in `sentFollowUps`, return `already_sent`. Otherwise add it and set `lastSentAt = now`.
-- **`release()`** undoes exactly that claim: forget the comment id and restore the previous thread (or delete it); or remove the follow-up index and restore `lastSentAt`. It must be safe to call twice.
+- **`release()`** undoes exactly that claim and nothing newer: forget the comment id and restore the previous thread (or delete it) only if the thread still belongs to this claim's comment; or remove the follow-up index and restore `lastSentAt`. It must be safe to call twice.
 - Return copies; the bot never mutates what you return.
 
 `InMemoryThreadStore` (`src/store.ts`) is the reference implementation and its tests (`test/store.test.ts`) describe the expected behavior. Reuse those tests against your store.
@@ -830,12 +833,19 @@ create index on comment2dm_threads (user_id, last_sent_at desc);
 
 `claimComment` in one transaction:
 
-1. `select ... from comment2dm_threads where user_id = $1 and rule_id = $2 for update`.
-2. If found and inside the cap, return `within_cap`.
-3. `insert into comment2dm_seen_comments (comment_id) values ($3) on conflict do nothing`; zero rows inserted → `duplicate_comment`.
-4. Upsert the thread. Keep the previous row in memory for `release()`.
+1. `select pg_advisory_xact_lock(hashtextextended($1 || chr(0) || $2, 0))`, where `$1` is the user id and `$2` the rule id. This serializes claims for the pair even when no thread row exists yet. A `select ... for update` alone is not enough: it locks nothing for a new user, so two concurrent comments would both pass the cap.
+2. `select 1 from comment2dm_seen_comments where comment_id = $3`; found → `duplicate_comment`.
+3. `select * from comment2dm_threads where user_id = $1 and rule_id = $2`. If found and `now - initial_dm_at < cap`, return `within_cap`.
+4. `insert into comment2dm_seen_comments (comment_id) values ($3) on conflict do nothing`; zero rows → `duplicate_comment` (the same comment raced in under another rule).
+5. Upsert the thread with `comment_id = $3`. Keep the previous row (or `null`) in memory for `release()`.
 
-`release()` deletes the seen row and restores or deletes the thread, in a new transaction. `claimFollowUp`: `update ... set sent_follow_ups = array_append(sent_follow_ups, $3), last_sent_at = $4 where user_id = $1 and rule_id = $2 and not ($3 = any(sent_follow_ups)) returning *`; zero rows → `already_sent`.
+`release()` undoes only its own claim, in a transaction that takes the same advisory lock:
+
+1. `delete from comment2dm_seen_comments where comment_id = $3`.
+2. With a previous row: `update comment2dm_threads set <previous values> where user_id = $1 and rule_id = $2 and comment_id = $3`. Without: `delete from comment2dm_threads where user_id = $1 and rule_id = $2 and comment_id = $3`.
+3. Zero rows in step 2 means a newer claim replaced the thread; leave it alone.
+
+`claimFollowUp`: `update comment2dm_threads set sent_follow_ups = array_append(sent_follow_ups, $3), last_sent_at = $4 where user_id = $1 and rule_id = $2 and not ($3 = any(sent_follow_ups)) returning *`; zero rows → `already_sent`. Its `release()`: `update ... set sent_follow_ups = array_remove(sent_follow_ups, $3), last_sent_at = case when last_sent_at = $4 then <previous last_sent_at> else last_sent_at end where user_id = $1 and rule_id = $2 and comment_id = <thread comment id>`.
 
 Prune `comment2dm_seen_comments` older than 8 days and threads older than your cap plus follow-up windows with a periodic job.
 
@@ -956,8 +966,10 @@ export class MetaWebhookController {
   private async process(events: WebhookEvent[]): Promise<void> {
     for (const event of events) {
       const result = await this.bot.processEvent(event);
-      if (result.outcome === 'error') {
-        this.logger.error(`comment2dm ${result.error.step} failed`, result.error.error as Error);
+      const failures =
+        result.outcome === 'error' ? [result.error] : result.outcome === 'sent' ? result.warnings : [];
+      for (const failure of failures) {
+        this.logger.error(`comment2dm ${failure.step} failed`, failure.error as Error);
       }
     }
   }
@@ -968,7 +980,7 @@ export class MetaWebhookController {
 
 - **Queue.** Replace `void this.process(...)` with a BullMQ (`@nestjs/bullmq`) job per event. Events are plain JSON. In the processor, call `bot.processEvent(event)` and throw on `outcome: 'error'` so BullMQ retries; the claim was released.
 - **Config.** Build the bot in `useFactory` with `ConfigService` injected (`inject: [ConfigService]`) instead of `process.env`.
-- **Store.** Implement `ThreadStore` with your ORM and pass it as `store`; see [storage.md](storage.md). Make `claimComment` a transaction with a unique key on the comment id.
+- **Store.** Implement `ThreadStore` with your ORM and pass it as `store`; see [storage.md](docs/storage.md). Make `claimComment` a transaction with a unique key on the comment id.
 - **Guards.** The signature check happens inside `acceptWebhook`; a separate signature guard is not needed. Mark the route public if you have a global auth guard.
 - **Fastify platform.** Also works with `rawBody: true`; `req.rawBody` is set the same way. Not covered by the test.
 

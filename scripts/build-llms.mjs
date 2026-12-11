@@ -1,6 +1,7 @@
 // Builds llms-full.txt from llms.txt and the files it links (except itself and src/).
 // `node scripts/build-llms.mjs --check` exits 1 if the file on disk is stale.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
@@ -13,8 +14,14 @@ export function buildLlmsFull() {
     .filter((path) => !/^[a-z]+:/i.test(path))
     .filter((path) => path !== 'llms-full.txt' && !path.startsWith('src/'));
   const unique = [...new Set(links)];
+  // Inlined docs lose their directory, so make their relative links repo-root relative.
+  const rebase = (markdown, path) =>
+    markdown.replace(/\]\(([^)\s]+)\)/g, (whole, link) => {
+      if (/^[a-z]+:/i.test(link) || link.startsWith('#') || link.startsWith('/')) return whole;
+      return `](${posix.normalize(posix.join(posix.dirname(path), link))})`;
+    });
   const fence = (path) => {
-    if (path.endsWith('.md')) return read(path);
+    if (path.endsWith('.md')) return rebase(read(path), path);
     const lang = path.endsWith('.json') ? 'json' : 'ts';
     return '```' + lang + '\n' + read(path) + '\n```';
   };

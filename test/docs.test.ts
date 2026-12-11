@@ -14,7 +14,7 @@ const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const docs = readdirSync(new URL('docs/', root))
   .filter((name) => name.endsWith('.md'))
   .map((name) => `docs/${name}`);
-const markdownFiles = ['README.md', 'AGENTS.md', 'llms.txt', ...docs];
+const markdownFiles = ['README.md', 'AGENTS.md', 'llms.txt', 'llms-full.txt', ...docs];
 
 const ajv = new Ajv2020({ allErrors: true });
 const validate = ajv.compile(JSON.parse(read('schema/rules.schema.json')));
@@ -74,6 +74,8 @@ describe('rules JSON Schema', () => {
     ['blank text', [{ triggers: ['x'], dm: { text: '  ' } }]],
     ['bad match', [{ triggers: ['x'], match: 'fuzzy', dm: { text: 'x' } }]],
     ['empty mediaIds', [{ triggers: ['x'], mediaIds: [], dm: { text: 'x' } }]],
+    ['numeric media id', [{ triggers: ['x'], mediaIds: [18000000000000001], dm: { text: 'x' } }]],
+    ['numeric rule id', [{ id: 7, triggers: ['x'], dm: { text: 'x' } }]],
     ['button without title', [{ triggers: ['x'], dm: { text: 'x', buttons: [{ payload: 'P' }] } }]],
     ['follow-up without dm', [{ triggers: ['x'], dm: { text: 'x' }, followUps: [{ triggers: ['y'] }] }]],
   ])('rejects %s, and so does compileRules', (_, rules) => {

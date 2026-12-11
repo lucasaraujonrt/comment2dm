@@ -48,8 +48,10 @@ export class MetaWebhookController {
   private async process(events: WebhookEvent[]): Promise<void> {
     for (const event of events) {
       const result = await this.bot.processEvent(event);
-      if (result.outcome === 'error') {
-        this.logger.error(`comment2dm ${result.error.step} failed`, result.error.error as Error);
+      const failures =
+        result.outcome === 'error' ? [result.error] : result.outcome === 'sent' ? result.warnings : [];
+      for (const failure of failures) {
+        this.logger.error(`comment2dm ${failure.step} failed`, failure.error as Error);
       }
     }
   }

@@ -144,7 +144,7 @@ Returns `(request: Request) => Promise<Response>`. `GET` verifies, `POST` handle
 | `waitUntil` | none | When set, answers `200` right away and passes processing to it. Without it, processes first, then answers. |
 | `onResults` | `logFailures` | Receives every batch of results. |
 
-Always answers `200` to a correctly signed POST, even if processing failed; failures go to `onResults`.
+Answers `200` to a correctly signed JSON POST, even if processing failed; failures go to `onResults`. A signed body that is not JSON gets `400`, a bad signature `403`.
 
 ### createExpressHandlers(bot, options?) — `comment2dm/express`
 

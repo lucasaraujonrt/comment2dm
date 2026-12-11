@@ -2,13 +2,15 @@
 
 A rule says: when someone comments one of these keywords, DM them this. Rules are plain JSON. A JSON Schema ships at `comment2dm/schema/rules.schema.json` (also `schema/rules.schema.json` in the repo) for editors, admin UIs and agents.
 
-```json
-{
-  "$schema": "https://unpkg.com/comment2dm/schema/rules.schema.json"
-}
+Point an editor at the installed copy, for example in VS Code `settings.json`:
+
+```jsonc
+"json.schemas": [
+  { "fileMatch": ["rules.json"], "url": "./node_modules/comment2dm/schema/rules.schema.json" }
+]
 ```
 
-Point an editor at it, or validate with any JSON Schema validator before calling `createComment2dm`.
+Or validate with any JSON Schema validator (for example Ajv, draft 2020-12) before calling `createComment2dm`. The schema's `$id` is an identifier; it only resolves on unpkg once the package is published.
 
 ## Fields
 

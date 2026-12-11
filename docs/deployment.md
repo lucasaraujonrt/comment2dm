@@ -16,7 +16,8 @@ Meta expects a quick `200` and redelivers webhooks that time out or fail. Redeli
 `acceptWebhook` verifies and parses without side effects. Events are plain JSON. A worker calls `processEvent`; on `outcome: 'error'` the claim was released, so let the queue retry.
 
 ```ts
-const accepted = bot.acceptWebhook(rawBody, req.headers['x-hub-signature-256']);
+// Express: express.raw() gives req.body as a Buffer; req.get() returns a single string.
+const accepted = bot.acceptWebhook(req.body, req.get('x-hub-signature-256'));
 for (const event of accepted.events) await queue.push(event);
 res.status(accepted.status).end();
 

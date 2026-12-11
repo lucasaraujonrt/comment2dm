@@ -39,6 +39,25 @@ describe('InMemoryThreadStore', () => {
     expect(results.map((r) => r.status).sort()).toEqual(['claimed', 'duplicate_comment']);
   });
 
+  it('gives one claim to concurrent different comments for the same user and rule', async () => {
+    const store = new InMemoryThreadStore();
+    const results = await Promise.all([
+      store.claimComment(base),
+      store.claimComment({ ...base, commentId: 'comment-2' }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(['claimed', 'within_cap']);
+  });
+
+  it('release does not clobber a newer claim', async () => {
+    const store = new InMemoryThreadStore();
+    const first = await store.claimComment(base);
+    if (first.status !== 'claimed') throw new Error('expected claim');
+    const later = { ...base, commentId: 'comment-2', now: new Date(NOW.getTime() + 2 * DAY_MS) };
+    await store.claimComment(later);
+    await first.release();
+    expect((await store.getThread('igsid-1', 'guide'))?.commentId).toBe('comment-2');
+  });
+
   it('caps a second comment inside the window and reopens after it', async () => {
     const store = new InMemoryThreadStore();
     await store.claimComment(base);

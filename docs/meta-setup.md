@@ -1,6 +1,6 @@
 # Meta setup
 
-comment2dm runs on your own Meta app. Nothing goes through a third-party service. Facts below were checked against developers.facebook.com in December 2026; Meta changes these pages, so confirm in your App Dashboard.
+comment2dm runs on your own Meta app. Nothing goes through a third-party service. Facts below were checked against developers.facebook.com in December 2026 unless marked otherwise; Meta changes these pages, so confirm in your App Dashboard.
 
 ## 1. Account
 
@@ -24,7 +24,7 @@ Meta's pages list slightly different sets for the same flow; request these and c
 
 ## 4. Access level and App Review
 
-With Standard Access the app only receives events from people with a role on the app (admins, developers, testers). Use that to test. To answer the public, request Advanced Access for the permissions above; that requires App Review and Business Verification.
+With Standard Access the app only receives events from people with a role on the app (admins, developers, testers). Use that to test. To answer the public, request Advanced Access for the permissions above through App Review. Meta may also ask for Business Verification (not confirmed on the pages checked).
 
 ## 5. Webhook
 
@@ -34,7 +34,7 @@ With Standard Access the app only receives events from people with a role on the
    - `comments`: new comments (required).
    - `messages`: DM replies and quick-reply taps (required for follow-ups).
    - `messaging_postbacks`: optional, for buttons that produce postbacks.
-4. With Facebook Login, also subscribe the Page to the app (`POST /{page-id}/subscribed_apps`), or webhooks will not arrive.
+4. With Facebook Login, if no webhooks arrive, check that the Page is subscribed to the app (`POST /{page-id}/subscribed_apps`). This step comes from Messenger Platform practice and was not confirmed on the Instagram pages checked.
 
 ## 6. Token
 
