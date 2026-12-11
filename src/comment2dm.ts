@@ -65,8 +65,18 @@ export type EventResult =
   | { outcome: 'ignored'; event: WebhookEvent; reason: IgnoreReason }
   | { outcome: 'error'; event: WebhookEvent; error: StepError };
 
+/** Every step an `error` result or a warning can name. Documented in docs/api.md. */
+export const ERROR_STEPS = [
+  'lookup',
+  'claim',
+  'private_reply',
+  'comment_reply',
+  'follow_up',
+  'unexpected',
+] as const;
+
 export type StepError = {
-  step: 'lookup' | 'claim' | 'private_reply' | 'comment_reply' | 'follow_up' | 'unexpected';
+  step: (typeof ERROR_STEPS)[number];
   error: unknown;
   /** Set when undoing the claim also failed; the user may then be skipped on retry. */
   releaseError?: unknown;

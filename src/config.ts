@@ -1,9 +1,13 @@
-export type ConfigProblem =
-  | 'app_secret_empty'
-  | 'verify_token_empty'
-  | 'page_id_empty'
-  | 'page_token_empty'
-  | 'graph_host_invalid';
+/** Every problem `checkCredentials` can report. Documented in docs/api.md. */
+export const CONFIG_PROBLEMS = [
+  'app_secret_empty',
+  'verify_token_empty',
+  'page_id_empty',
+  'page_token_empty',
+  'graph_host_invalid',
+] as const;
+
+export type ConfigProblem = (typeof CONFIG_PROBLEMS)[number];
 
 export class Comment2dmConfigError extends Error {
   constructor(readonly problems: ConfigProblem[]) {

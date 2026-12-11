@@ -60,6 +60,22 @@ describe('compileRules', () => {
     }
   });
 
+  it('rejects numeric media ids and ids, which JSON rounds past 2^53', () => {
+    const rules = JSON.parse(
+      '[{"id":7,"triggers":["link"],"mediaIds":[18000000000000001,""],"dm":{"text":"x"}}]',
+    ) as Rule[];
+    expect(() => compileRules(rules)).toThrow(RuleValidationError);
+    try {
+      compileRules(rules);
+    } catch (error) {
+      expect((error as RuleValidationError).problems).toEqual([
+        'rules[0].id must be a non-empty string',
+        'rules[0].mediaIds[0] must be a non-empty string (quote numeric ids)',
+        'rules[0].mediaIds[1] must be a non-empty string (quote numeric ids)',
+      ]);
+    }
+  });
+
   it('rejects duplicate rule ids', () => {
     expect(() =>
       compileRules([

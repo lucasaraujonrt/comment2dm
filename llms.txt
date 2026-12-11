@@ -1,0 +1,38 @@
+# comment2dm
+
+> Comment-to-DM automation for Instagram. A zero-dependency TypeScript library: when someone comments a keyword on your post, it sends them a private reply DM through Meta's Graph API, can reply publicly under the comment, and runs follow-ups when they answer. Rules are JSON. You run it on your own server with your own Meta app.
+
+Key facts:
+
+- Entry point: `createComment2dm({ appSecret, verifyToken, pageId, pageToken, rules, store? })` returns `handleVerify`, `acceptWebhook`, `processEvent`, `handleWebhook`.
+- Adapters: `comment2dm/express`, `comment2dm/fetch`. NestJS works without an adapter.
+- The webhook POST must receive the raw body (signature is HMAC-SHA256 over the exact bytes).
+- Nothing throws while processing: each event returns `sent`, `ignored` (with a reason) or `error` (with a step).
+- Meta limits: one private reply per comment, within 7 days; further messages only after the user answers, inside 24 hours.
+- Default Graph API version `v27.0`; host `graph.facebook.com`, or `graph.instagram.com` for Instagram Login.
+- Default store is in memory (single process). Production needs a shared `ThreadStore`.
+
+## Docs
+
+- [README](README.md): overview, install, quick start
+- [API reference](docs/api.md): options, methods, results, ignore reasons, error steps, adapters
+- [Rules](docs/rules.md): rule fields, matching, follow-ups, validation, examples
+- [Rules JSON Schema](schema/rules.schema.json): validate rules before loading them
+- [Meta setup](docs/meta-setup.md): app, permissions, webhook fields, App Review, troubleshooting
+- [Deployment](docs/deployment.md): fast ack, queues, raw body, multiple instances
+- [Storage](docs/storage.md): ThreadStore contract and a SQL sketch
+- [NestJS](docs/nestjs.md): provider + controller recipe with raw body
+
+## Examples
+
+- [Express](examples/express.ts): server with background processing
+- [Fetch handler](examples/fetch.ts): Next.js App Router route
+- [Queue](examples/queue.ts): accept, enqueue, process in a worker
+- [Rules](examples/rules.json): two rules with buttons, follow-ups and a post filter
+
+## Optional
+
+- [AGENTS.md](AGENTS.md): layout, invariants and how to change the library
+- [Decision logic](src/decide.ts): pure functions behind every ignore reason
+- [Store reference](src/store.ts): InMemoryThreadStore
+- [Full docs in one file](llms-full.txt)

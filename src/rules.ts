@@ -100,8 +100,13 @@ export function compileRules(rules: readonly Rule[]): CompiledRule[] {
   const compiled = rules.map((rule, ruleIndex): CompiledRule => {
     const where = `rules[${ruleIndex}]`;
     const triggers = checkTriggers(rule?.triggers, where, problems);
+    const rawId: unknown = rule?.id;
     const id =
-      rule?.id === undefined ? (triggers[0] ?? '') : String(rule.id).trim();
+      rawId === undefined
+        ? (triggers[0] ?? '')
+        : typeof rawId === 'string'
+          ? rawId.trim()
+          : '';
     if (!id) problems.push(`${where}.id must be a non-empty string`);
 
     let mediaIds: string[] | null = null;
@@ -110,13 +115,23 @@ export function compileRules(rules: readonly Rule[]): CompiledRule[] {
       if (!Array.isArray(rawMediaIds)) {
         problems.push(`${where}.mediaIds must be an array`);
       } else {
+        // Strings only: Instagram ids exceed 2^53, so a JSON number is already
+        // rounded to a different id by the time it gets here.
+        rawMediaIds.forEach((id: unknown, index: number) => {
+          if (typeof id !== 'string' || !id.trim()) {
+            problems.push(`${where}.mediaIds[${index}] must be a non-empty string (quote numeric ids)`);
+          }
+        });
         const ids = [
           ...new Set(
-            rawMediaIds.map((id: unknown) => String(id).trim()).filter(Boolean),
+            rawMediaIds
+              .filter((id: unknown): id is string => typeof id === 'string')
+              .map((id) => id.trim())
+              .filter(Boolean),
           ),
         ];
         mediaIds = ids;
-        if (ids.length === 0) {
+        if (rawMediaIds.length === 0) {
           problems.push(`${where}.mediaIds must not be empty; omit it to match every post`);
         }
       }
